@@ -52,11 +52,12 @@
     worldCopyJump: true,
     minZoom: 2,
     maxZoom: 18,
-    // smooth, continuous wheel / trackpad zoom
-    zoomSnap: 0,
+    // quarter-step zoom: smooth, but each wheel gesture becomes one animation instead of
+    // many tiny ones (Leaflet drops zoom input while an animation is running)
+    zoomSnap: 0.25,
     zoomDelta: 1,
-    wheelPxPerZoomLevel: 150,
-    wheelDebounceTime: 20,
+    wheelPxPerZoomLevel: 120,
+    wheelDebounceTime: 40,
     zoomAnimationThreshold: 8,
     inertiaDeceleration: 2600,
     easeLinearity: 0.2,
@@ -74,8 +75,8 @@
 
   const esriAttr = "Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics, USGS and the GIS User Community";
   const osmAttr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
-  // keep extra tiles around and don't swap tiles mid-animation, so zooming doesn't flash blank squares
-  const T = { maxZoom: 18, keepBuffer: 6, updateWhenZooming: false };
+  // don't swap tiles mid-animation; keep the default small off-screen buffer (each kept tile is its own layer)
+  const T = { maxZoom: 18, keepBuffer: 2, updateWhenZooming: false };
   const LAYERS = {
     satellite: () => L.layerGroup([
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { ...T, attribution: esriAttr }),
@@ -108,6 +109,20 @@
   map.on("zoomend", zoomClass);
   zoomClass();
 
+  /* Browsers without GPU acceleration (no WebGL) draw every frame on the CPU. There, the
+     second (labels) tile layer roughly halves the frame rate while panning, so hide it
+     only while the map is moving. With a GPU nothing changes. */
+  const lowGPU = (() => {
+    try { const cv = document.createElement("canvas"); return !(cv.getContext("webgl2") || cv.getContext("webgl")); }
+    catch { return true; }
+  })();
+  if (lowGPU) {
+    document.body.classList.add("low-gpu");
+    const box = map.getContainer().classList;
+    map.on("movestart zoomstart", () => box.add("moving"));
+    map.on("moveend zoomend", () => box.remove("moving"));
+  }
+
   /* -------------------------------------------------------- markers */
   const markerLayer = L.layerGroup().addTo(map);
   const markers = new Map();
@@ -133,15 +148,22 @@
     m.on("click", () => select(w.id, { fly: true }));
     markers.set(w.id, m);
   }
+  let lastSelected = null;
   function setSelectedMarker(id) {
-    document.querySelectorAll(".wm.selected").forEach((el) => el.classList.remove("selected"));
+    // only touch the previously selected marker and the new one, not all 140
+    const prev = lastSelected && markers.get(lastSelected);
+    if (prev && lastSelected !== id) {
+      prev.setZIndexOffset(0);
+      const pel = prev.getElement();
+      if (pel) pel.querySelector(".wm").classList.remove("selected");
+    }
     const m = markers.get(id);
     const el = m && m.getElement();
     if (el) {
       el.querySelector(".wm").classList.add("selected");
       m.setZIndexOffset(1000);
     }
-    markers.forEach((mm, k) => k !== id && mm.setZIndexOffset(0));
+    lastSelected = id || null;
   }
 
   /* Pan so the marker sits in the middle of the map area left visible by the panels. */
@@ -430,7 +452,7 @@
 
     const gallery = photos.length
       ? `<div class="gallery">${photos.map((p, i) => `<button data-photo="${i}" aria-label="Open photo ${i + 1}">
-            <img src="${esc(i === 0 ? p.src : p.small || p.src)}" alt="${esc(p.caption || w.name)}" loading="lazy" referrerpolicy="no-referrer">
+            <img src="${esc(i === 0 ? p.src : p.small || p.src)}" alt="${esc(p.caption || w.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
             ${i === 0 && p.caption ? `<span class="cap">${esc(p.caption)}</span>` : ""}
           </button>`).join("")}</div>
          <p class="gallery-note">Photos from Wikimedia Commons · click to enlarge</p>`
@@ -442,7 +464,7 @@
 
     body.innerHTML = `
       <div class="hero">
-        ${hero ? `<img class="hero-img" id="heroImg" src="${esc(hero.src)}" alt="${esc(w.name)}" referrerpolicy="no-referrer">` : ""}
+        ${hero ? `<img class="hero-img" id="heroImg" decoding="async" src="${esc(hero.src)}" alt="${esc(w.name)}" referrerpolicy="no-referrer">` : ""}
         <div class="hero-top">
           ${arts.length > 1
             ? `<div class="art-tabs" role="tablist">${arts.map((a, i) => `<button class="${i === 0 ? "on" : ""}" data-art="${i}">${a.label}</button>`).join("")}</div>`
@@ -513,8 +535,7 @@
 
     body.scrollTop = 0;
     body.classList.remove("swap");
-    void body.offsetWidth;
-    body.classList.add("swap");
+    requestAnimationFrame(() => body.classList.add("swap")); // restart the fade without forcing a layout
 
     $("#closeDetail", body).addEventListener("click", closeDetail);
     const speakBtn = $("#speakQuote", body);
@@ -577,7 +598,7 @@
     listEl.querySelectorAll(".item").forEach((el) => el.classList.toggle("active", el.dataset.id === id));
     const active = listEl.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
     if (active && !isMobile()) active.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    if (fly) flyToWonder(w, fly);
+    if (fly) flyToWonder(w);
     if (push && location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
   }
   function closeDetail() {
