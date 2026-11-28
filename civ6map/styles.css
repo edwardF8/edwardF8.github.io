@@ -1,7 +1,7 @@
 /* ---------- Tokens ---------- */
 :root {
   --bg: #080c18;
-  --glass: rgba(12, 17, 32, 0.84);
+  --glass: rgba(12, 17, 32, 0.93);
   --glass-strong: rgba(10, 14, 27, 0.94);
   --line: rgba(214, 178, 94, 0.22);
   --line-soft: rgba(255, 255, 255, 0.08);
@@ -39,8 +39,6 @@ a { color: var(--gold-hi); }
 
 .glass {
   background: var(--glass);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
 }
@@ -216,7 +214,6 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
   background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 40%, white), var(--c) 60%);
   border: 2px solid rgba(8, 12, 24, .9);
   box-shadow: 0 0 0 1.5px var(--c), 0 0 14px 2px color-mix(in srgb, var(--c) 70%, transparent);
-  transition: width .2s, height .2s;
 }
 .wm.world span { transform: rotate(45deg); border-radius: 3px; }
 .wm.natural span { border-radius: 50%; }
@@ -310,9 +307,9 @@ body.detail-open .map-controls { right: calc(var(--detail-w) + var(--gap) * 2); 
 .hero { position: relative; height: 260px; background: #000; overflow: hidden; }
 .hero img.hero-img {
   width: 100%; height: 100%; object-fit: cover; display: block;
-  animation: kenburns 18s ease-out both;
+  animation: heroIn .5s ease-out both;
 }
-@keyframes kenburns { from { transform: scale(1.08); } to { transform: scale(1); } }
+@keyframes heroIn { from { opacity: 0; } to { opacity: 1; } }
 .hero::after {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(180deg, rgba(8,12,24,.35) 0%, transparent 30%, transparent 45%, rgba(10,14,27,.96) 100%);
@@ -322,8 +319,8 @@ body.detail-open .map-controls { right: calc(var(--detail-w) + var(--gap) * 2); 
   position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px;
   display: flex; align-items: center; gap: 8px;
 }
-.hero-top .icon-btn { margin-left: auto; background: rgba(8,12,24,.6); border-color: rgba(255,255,255,.15); backdrop-filter: blur(6px); }
-.art-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(8,12,24,.6); backdrop-filter: blur(6px); }
+.hero-top .icon-btn { margin-left: auto; background: rgba(8,12,24,.6); border-color: rgba(255,255,255,.15); }
+.art-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(8,12,24,.72); }
 .art-tabs button {
   border: 0; background: transparent; color: var(--text-2);
   font-size: 11px; font-weight: 500; padding: 4px 10px; border-radius: 999px;
@@ -331,7 +328,7 @@ body.detail-open .map-controls { right: calc(var(--detail-w) + var(--gap) * 2); 
 .art-tabs button.on { background: rgba(214,178,94,.25); color: var(--gold-hi); }
 .art-label {
   font-size: 11px; color: var(--text-2); padding: 4px 10px; border-radius: 999px;
-  background: rgba(8,12,24,.6); backdrop-filter: blur(6px);
+  background: rgba(8,12,24,.72);
 }
 .hero-title {
   position: absolute; z-index: 2; left: 20px; right: 20px; bottom: 16px;
@@ -640,9 +637,14 @@ body.detail-open .map-controls { right: calc(var(--detail-w) + var(--gap) * 2); 
 
 .brand-sub i { font-style: normal; color: var(--gold); margin: 0 3px; }
 
-/* Smoother zoom: eased transitions for zoom animations and the +/- buttons */
-.leaflet-zoom-anim .leaflet-zoom-animated { transition: transform .38s cubic-bezier(.22, .61, .36, 1) !important; }
-.leaflet-fade-anim .leaflet-tile { transition: opacity .35s ease; }
-.leaflet-tile-container .labels, .labels { filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+/* Leaflet's own zoom/fade timings are kept as-is: overriding them causes a snap at the end of each zoom. */
 .leaflet-marker-icon.wm-wrap { transition: opacity .25s; }
 .leaflet-zoom-anim .wm-wrap .wm { transition: none; }
+
+/* During zoom animations draw markers flat (no blurred glow) and pause looping effects */
+.leaflet-zoom-anim .wm span { box-shadow: 0 0 0 1.5px var(--c); }
+.leaflet-zoom-anim .wm.civ img { filter: none; }
+.leaflet-zoom-anim .wm::before, .leaflet-zoom-anim .wm::after { animation-play-state: paused; }
+
+/* No-GPU browsers: hide the labels overlay only while the map moves (see app.js) */
+body.low-gpu .leaflet-container.moving .labels { visibility: hidden; }
