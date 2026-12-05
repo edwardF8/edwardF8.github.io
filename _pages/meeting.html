@@ -1,0 +1,24 @@
+---
+layout: none
+permalink: /meeting/
+sitemap: false
+# Where edwardf8.github.io/meeting sends people.
+# To switch scheduling tools, change only this line, then commit and push.
+redirect_url: https://calendar.notion.com/meet/edwardfriedman/5a2dm4yvo
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Book a meeting with Edward Friedman</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="{{ page.redirect_url }}" />
+    <meta http-equiv="refresh" content="0; url={{ page.redirect_url }}" />
+    <script>
+      location.replace({{ page.redirect_url | jsonify }});
+    </script>
+  </head>
+  <body>
+    <p>Redirecting to my scheduling page… If nothing happens, <a href="{{ page.redirect_url }}">click here</a>.</p>
+  </body>
+</html>
